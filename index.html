@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>质点矢量运动轨迹 — 利萨如图形</title>
+    <style>
+        :root {
+            --bg: #0f1117;
+            --card: #1a1d2e;
+            --accent: #6c8aff;
+            --accent2: #ff6c8a;
+            --text: #e0e0e8;
+            --text2: #9a9ab0;
+            --border: #2a2d40;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.7;
+            overflow-x: hidden;
+        }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        h1 {
+            text-align: center;
+            font-size: 2rem;
+            margin: 30px 0;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        h2 {
+            font-size: 1.4rem;
+            color: var(--accent);
+            margin: 30px 0 15px;
+            padding-left: 12px;
+            border-left: 4px solid var(--accent);
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 24px;
+        }
+        .math-block {
+            background: #12141f;
+            border-radius: 8px;
+            padding: 18px 24px;
+            margin: 14px 0;
+            font-size: 1.05rem;
+            overflow-x: auto;
+            text-align: center;
+            line-height: 2;
+        }
+        .derivation-step {
+            margin: 10px 0;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .derivation-step:last-child { border-bottom: none; }
+        .step-label {
+            display: inline-block;
+            background: var(--accent);
+            color: #fff;
+            font-size: 0.75rem;
+            padding: 2px 8px;
+            border-radius: 4px;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+
+        /* 动画画布区域 */
+        .canvas-wrap {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+        canvas {
+            border-radius: 8px;
+            background: #0a0c14;
+        }
+
+        /* 控件 */
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: center;
+            margin: 16px 0;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        .control-group label {
+            font-size: 0.85rem;
+            color: var(--text2);
+        }
+        input[type="range"] {
+            width: 160px;
+            accent-color: var(--accent);
+        }
+        .val {
+            color: var(--accent);
+            font-weight: bold;
+            min-width: 40px;
+            display: inline-block;
+            text-align: right;
+        }
+        button {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn-primary {
+            background: var(--accent);
+            color: #fff;
+        }
+        .btn-primary:hover { background: #5a78ee; }
+        .btn-danger {
+            background: var(--accent2);
+            color: #fff;
+        }
+        .btn-danger:hover { background: #e05a78; }
+
+        /* 利萨如网格 */
+        .lissajous-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 20px;
+        }
+        .lissajous-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+        .lissajous-card h3 {
+            font-size: 1rem;
+            color: var(--accent2);
+            margin-bottom: 8px;
+        }
+        .lissajous-card canvas {
+            width: 100%;
+            height: auto;
+        }
+
+        .note {
+            font-size: 0.9rem;
+            color: var(--text2);
+            font-style: italic;
+            margin: 8px 0;
+        }
+        .highlight {
+            color: var(--accent2);
+            font-weight: bold;
+        }
+
+        /* MathJax 加载提示 */
+        #mathjax-loading {
+            text-align: center;
+            color: var(--text2);
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+<h1>质点矢量运动轨迹分析与动态演示</h1>
+
+<!-- ==================== 题目 ==================== -->
+<div class="card">
+    <h2>题目</h2>
+    <p>已知质点参与 x、y 方向的矢量运动，且时刻 t 的位置矢量可表为：</p>
+    <div class="math-block" id="eq-main">
+        $$\vec{r}(t) = R_1 \cos(\omega_1 t + \phi_1)\,\vec{e}_x + R_2 \cos(\omega_2 t + \phi_2)\,\vec{e}_y$$
+    </div>
+    <p>即</p>
+    <div class="math-block">
+        $$x(t) = R_1 \cos(\omega_1 t + \phi_1), \quad y(t) = R_2 \cos(\omega_2 t + \phi_2)$$
+    </div>
+</div>
+
+<!-- ==================== 第(1)题 ==================== -->
+<div class="card">
+    <h2>(1) 当 ω₁ = ω₂ = ω 时的轨迹方程</h2>
+    <p>令 \(\omega_1 = \omega_2 = \omega\)，\(\delta = \phi_1 - \phi_2\)，则：</p>
+
+    <div class="derivation-step">
+        <span class="step-label">参数形式</span>
+        <div class="math-block">
+            $$\frac{x}{R_1} = \cos(\omega t + \phi_1), \quad \frac{y}{R_2} = \cos(\omega t + \phi_2)$$
+        </div>
+    </div>
+
+    <div class="derivation-step">
+        <span class="step-label">令 θ = ωt + φ₁</span>
+        <div class="math-block">
+            $$\frac{x}{R_1} = \cos\theta, \quad \frac{y}{R_2} = \cos(\theta - \delta)$$
+        </div>
+    </div>
+
+    <div class="derivation-step">
+        <span class="step-label">展开余弦差</span>
+        <div class="math-block">
+            $$\frac{y}{R_2} = \cos\theta\cos\delta + \sin\theta\sin\delta = \frac{x}{R_1}\cos\delta + \sin\theta\sin\delta$$
+        </div>
+    </div>
+
+    <div class="derivation-step">
+        <span class="step-label">移项整理</span>
+        <div class="math-block">
+            $$\frac{y}{R_2} - \frac{x}{R_1}\cos\delta = \sin\theta\sin\delta$$
+        </div>
+    </div>
+
+    <div class="derivation-step">
+        <span class="step-label">两端平方，利用 sin²θ = 1 - cos²θ = 1 - x²/R₁²</span>
+        <div class="math-block">
+            $$\left(\frac{y}{R_2} - \frac{x}{R_1}\cos\delta\right)^2 = \left(1 - \frac{x^2}{R_1^2}\right)\sin^2\delta$$
+        </div>
+    </div>
+
+    <div class="derivation-step">
+        <span class="step-label">展开并整理</span>
+        <div class="math-block">
+            $$\frac{x^2}{R_1^2} + \frac{y^2}{R_2^2} - \frac{2xy}{R_1 R_2}\cos\delta = \sin^2\delta$$
+        </div>
+    </div>
+
+    <div class="derivation-step">
+        <span class="step-label">最终轨迹方程（一般椭圆）</span>
+        <div class="math-block" style="border: 2px solid var(--accent); background: #161930;">
+            $$\boxed{\frac{x^2}{R_1^2} + \frac{y^2}{R_2^2} - \frac{2xy}{R_1 R_2}\cos(\phi_1 - \phi_2) = \sin^2(\phi_1 - \phi_2)}$$
+        </div>
+    </div>
+
+    <p class="note">特殊情况：当 δ = 0 时退化为直线 y/R₂ = x/R₁；当 δ = π/2 时为标准椭圆 x²/R₁² + y²/R₂² = 1；若再有 R₁ = R₂ 则为圆。</p>
+</div>
+
+<!-- ==================== 第(2)题 动态演示 ==================== -->
+<div class="card">
+    <h2>(2) 动态演示：ω₁ = ω₂ = ω 时质点的运动过程</h2>
+
+    <div class="controls">
+        <div class="control-group">
+            <label>R₁: <span class="val" id="v-r1">1.0</span></label>
+            <input type="range" id="s-r1" min="0.2" max="2" step="0.1" value="1.0">
+        </div>
+        <div class="control-group">
+            <label>R₂: <span class="val" id="v-r2">1.0</span></label>
+            <input type="range" id="s-r2" min="0.2" max="2" step="0.1" value="1.0">
+        </div>
+        <div class="control-group">
+            <label>ω: <span class="val" id="v-omega">2.0</span></label>
+            <input type="range" id="s-omega" min="0.5" max="8" step="0.1" value="2.0">
+        </div>
+        <div class="control-group">
+            <label>φ₁ − φ₂: <span class="val" id="v-delta">π/4</span></label>
+            <input type="range" id="s-delta" min="0" max="3.1416" step="0.0001" value="0.7854">
+        </div>
+        <div class="control-group" style="align-self: flex-end;">
+            <button class="btn-primary" id="btn-start">▶ 开始</button>
+        </div>
+        <div class="control-group" style="align-self: flex-end;">
+            <button class="btn-danger" id="btn-reset">↺ 重置</button>
+        </div>
+    </div>
+
+    <div class="canvas-wrap">
+        <canvas id="canvas1" width="600" height="600"></canvas>
+    </div>
+    <p class="note" style="text-align:center;margin-top:8px;">
+        蓝色曲线为轨迹，<span style="color:#ff6c8a;">红色圆点</span>为质点当前位置，灰色虚线为坐标轴。
+    </p>
+</div>
+
+<!-- ==================== 第(3)题 ==================== -->
+<div class="card">
+    <h2>(3) 当 ω₁/ω₂ = n₁/n₂ = λ 时的轨迹方程 (利萨如图形)</h2>
+
+    <p>当 \(\frac{\omega_1}{\omega_2} = \frac{n_1}{n_2} = \lambda\) 为有理数时，质点轨迹为<span class="highlight">闭合的利萨如（Lissajous）曲线</span>：</p>
+
+    <div class="math-block">
+        $$x(t) = R_1 \cos(n_1 \omega_0 t + \phi_1), \quad y(t) = R_2 \cos(n_2 \omega_0 t + \phi_2)$$
+    </div>
+
+    <p>其中 \(\omega_0\) 为基频，\(n_1, n_2\) 为正整数。该参数方程描述了在 x 方向频率 \(n_1\) 与 y 方向频率 \(n_2\) 的比值确定的利萨如图形。</p>
+
+    <p>轨迹的周期为 \(T = \frac{2\pi}{\omega_0}\)，在一个完整周期内，x 方向完成 \(n_1\) 次全振荡，y 方向完成 \(n_2\) 次全振荡。</p>
+
+    <p>曲线与边界 \(x = \pm R_1\) 的切点数为 \(n_1\)，与 \(y = \pm R_2\) 的切点数为 \(n_2\)。</p>
+
+    <div class="math-block" style="border: 2px solid var(--accent2); background: #1f1625;">
+        $$\boxed{\text{消参后的隐式方程由切比雪夫多项式 } T_{n}(\cdot) \text{ 给出：} \quad T_{n_1}\!\left(\frac{y}{R_2}\right) = T_{n_2}\!\left(\frac{x}{R_1}\right)\cos\delta + U_{n_2-1}\!\left(\frac{x}{R_1}\right)\sqrt{1-\frac{x^2}{R_1^2}}\sin\delta}$$
+    </div>
+    <p class="note">一般情况下，利萨如曲线的隐式方程非常复杂，通常保留参数形式更为实用。</p>
+
+    <p style="margin-top:20px;">以下取 \(R_1 = R_2 = 1\)，\(\phi_1 - \phi_2 = \pi/4\)，展示 <span class="highlight">8 组不同 λ</span> 的利萨如图形：</p>
+
+    <div class="lissajous-grid" id="lissajous-grid">
+        <!-- 由 JS 动态生成 -->
+    </div>
+</div>
+
+<!-- ==================== 补充交互区：自定义利萨如 ==================== -->
+<div class="card">
+    <h2>交互探索：自定义利萨如图形</h2>
+    <div class="controls">
+        <div class="control-group">
+            <label>n₁: <span class="val" id="v-n1">3</span></label>
+            <input type="range" id="s-n1" min="1" max="12" step="1" value="3">
+        </div>
+        <div class="control-group">
+            <label>n₂: <span class="val" id="v-n2">2</span></label>
+            <input type="range" id="s-n2" min="1" max="12" step="1" value="2">
+        </div>
+        <div class="control-group">
+            <label>φ₁ − φ₂: <span class="val" id="v-delta2">π/4</span></label>
+            <input type="range" id="s-delta2" min="0" max="3.1416" step="0.0001" value="0.7854">
+        </div>
+        <div class="control-group">
+            <label>R₁: <span class="val" id="v-cr1">1.0</span></label>
+            <input type="range" id="s-cr1" min="0.2" max="2" step="0.1" value="1.0">
+        </div>
+        <div class="control-group">
+            <label>R₂: <span class="val" id="v-cr2">1.0</span></label>
+            <input type="range" id="s-cr2" min="0.2" max="2" step="0.1" value="1.0">
+        </div>
+    </div>
+    <div class="canvas-wrap">
+        <canvas id="canvas-custom" width="600" height="600"></canvas>
+    </div>
+    <p class="note" style="text-align:center;margin-top:8px;">
+        拖动滑块实时改变参数，观察利萨如图形的变化。<span style="color:var(--accent);">蓝色</span>为轨迹，<span style="color:var(--accent2);">红色圆点</span>为运动质点。
+    </p>
+</div>
+
+</div><!-- /container -->
+
+<!-- MathJax -->
+<script>
+    window.MathJax = {
+        tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$']] },
+        options: { skipHtmlTags: ['script','noscript','style','textarea','pre'] }
+    };
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js" async></script>
+
+<script>
+// ===================== 工具函数 =====================
+const PI = Math.PI;
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function fmtAngle(rad) {
+    const f = rad / PI;
+    // 常见分数
+    const fracs = [[0,'0'],[1/6,'π/6'],[1/4,'π/4'],[1/3,'π/3'],[1/2,'π/2'],
+                   [2/3,'2π/3'],[3/4,'3π/4'],[5/6,'5π/6'],[1,'π']];
+    for (const [v, s] of fracs) {
+        if (Math.abs(f - v) < 0.008) return s;
+    }
+    return rad.toFixed(2);
+}
+
+// ===================== 第(2)题 动画 =====================
+(function() {
+    const cvs = document.getElementById('canvas1');
+    const ctx = cvs.getContext('2d');
+    const W = cvs.width, H = cvs.height;
+    const CX = W/2, CY = H/2;
+    const SCALE = W * 0.38; // 像素/单位长度
+
+    const sR1 = document.getElementById('s-r1');
+    const sR2 = document.getElementById('s-r2');
+    const sOmega = document.getElementById('s-omega');
+    const sDelta = document.getElementById('s-delta');
+    const btnStart = document.getElementById('btn-start');
+    const btnReset = document.getElementById('btn-reset');
+
+    let animId = null;
+    let running = false;
+    let t = 0;
+    const dt = 0.02;
+    const trail = []; // 轨迹点
+    const MAX_TRAIL = 5000;
+
+    function params() {
+        return {
+            R1: parseFloat(sR1.value),
+            R2: parseFloat(sR2.value),
+            omega: parseFloat(sOmega.value),
+            delta: parseFloat(sDelta.value)
+        };
+    }
+
+    function updateLabels() {
+        const p = params();
+        document.getElementById('v-r1').textContent = p.R1.toFixed(1);
+        document.getElementById('v-r2').textContent = p.R2.toFixed(1);
+        document.getElementById('v-omega').textContent = p.omega.toFixed(1);
+        document.getElementById('v-delta').textContent = fmtAngle(p.delta);
+    }
+
+    function pos(p, time) {
+        const phi1 = p.delta; // 取 φ₂ = 0
+        const x = p.R1 * Math.cos(p.omega * time + phi1);
+        const y = p.R2 * Math.cos(p.omega * time);
+        return [x, y];
+    }
+
+    function toScreen(x, y) {
+        return [CX + x * SCALE, CY - y * SCALE];
+    }
+
+    function drawGrid() {
+        ctx.strokeStyle = '#2a2d4066';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([5, 5]);
+        // x 轴
+        ctx.beginPath(); ctx.moveTo(0, CY); ctx.lineTo(W, CY); ctx.stroke();
+        // y 轴
+        ctx.beginPath(); ctx.moveTo(CX, 0); ctx.lineTo(CX, H); ctx.stroke();
+        ctx.setLineDash([]);
+        // 刻度
+        ctx.fillStyle = '#555';
+        ctx.font = '11px monospace';
+        for (let i = -2; i <= 2; i++) {
+            if (i === 0) continue;
+            const sx = CX + i * SCALE;
+            const sy = CY - i * SCALE;
+            ctx.fillText(i, sx - 4, CY + 14);
+            ctx.fillText(i, CX + 6, sy + 4);
+        }
+        ctx.fillStyle = '#666';
+        ctx.fillText('x', W - 16, CY + 14);
+        ctx.fillText('y', CX + 6, 14);
+    }
+
+    function drawBoundingBox(p) {
+        ctx.strokeStyle = '#ffffff15';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3,3]);
+        const [x1,y1] = toScreen(-p.R1, p.R2);
+        const [x2,y2] = toScreen(p.R1, -p.R2);
+        ctx.strokeRect(x1, y1, x2-x1, y2-y1);
+        ctx.setLineDash([]);
+    }
+
+    function draw() {
+        const p = params();
+        ctx.clearRect(0, 0, W, H);
+        drawGrid();
+        drawBoundingBox(p);
+
+        // 绘制完整理论轨迹（淡色）
+        ctx.strokeStyle = '#6c8aff22';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let s = 0; s <= 2 * PI / p.omega + 0.01; s += 0.005) {
+            const [x, y] = pos(p, s);
+            const [sx, sy] = toScreen(x, y);
+            s === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+
+        // 已走过的轨迹
+        if (trail.length > 1) {
+            ctx.lineWidth = 2.5;
+            for (let i = 1; i < trail.length; i++) {
+                const alpha = 0.15 + 0.85 * (i / trail.length);
+                ctx.strokeStyle = `rgba(108,138,255,${alpha})`;
+                ctx.beginPath();
+                ctx.moveTo(trail[i-1][0], trail[i-1][1]);
+                ctx.lineTo(trail[i][0], trail[i][1]);
+                ctx.stroke();
+            }
+        }
+
+        // 质点
+        const [px, py] = pos(p, t);
+        const [spx, spy] = toScreen(px, py);
+
+        // 光晕
+        const grad = ctx.createRadialGradient(spx, spy, 0, spx, spy, 18);
+        grad.addColorStop(0, 'rgba(255,108,138,0.6)');
+        grad.addColorStop(1, 'rgba(255,108,138,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(spx, spy, 18, 0, 2*PI); ctx.fill();
+
+        // 点
+        ctx.fillStyle = '#ff6c8a';
+        ctx.beginPath(); ctx.arc(spx, spy, 6, 0, 2*PI); ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(spx, spy, 6, 0, 2*PI); ctx.stroke();
+
+        // 位置文字
+        ctx.fillStyle = '#e0e0e8';
+        ctx.font = '13px monospace';
+        ctx.fillText(`t = ${t.toFixed(2)}s`, 12, 22);
+        ctx.fillText(`x = ${px.toFixed(3)}`, 12, 40);
+        ctx.fillText(`y = ${py.toFixed(3)}`, 12, 58);
+    }
+
+    function animate() {
+        if (!running) return;
+        const p = params();
+        t += dt;
+        const [px, py] = pos(p, t);
+        const [sx, sy] = toScreen(px, py);
+        trail.push([sx, sy]);
+        if (trail.length > MAX_TRAIL) trail.shift();
+        draw();
+        animId = requestAnimationFrame(animate);
+    }
+
+    btnStart.addEventListener('click', () => {
+        running = !running;
+        btnStart.textContent = running ? '⏸ 暂停' : '▶ 开始';
+        if (running) animate();
+    });
+
+    btnReset.addEventListener('click', () => {
+        running = false;
+        btnStart.textContent = '▶ 开始';
+        if (animId) cancelAnimationFrame(animId);
+        t = 0;
+        trail.length = 0;
+        draw();
+    });
+
+    [sR1, sR2, sOmega, sDelta].forEach(s => {
+        s.addEventListener('input', () => {
+            updateLabels();
+            if (!running) {
+                // 如果没跑，重绘一下静态
+                trail.length = 0; t = 0;
+                draw();
+            }
+        });
+    });
+
+    updateLabels();
+    draw();
+})();
+
+// ===================== 第(3)题 静态利萨如图网格 =====================
+(function() {
+    const grid = document.getElementById('lissajous-grid');
+    const configs = [
+        {n1:1, n2:1, label:'λ = 1/1 = 1'},
+        {n1:1, n2:2, label:'λ = 1/2'},
+        {n1:1, n2:3, label:'λ = 1/3'},
+        {n1:2, n2:3, label:'λ = 2/3'},
+        {n1:3, n2:4, label:'λ = 3/4'},
+        {n1:3, n2:5, label:'λ = 3/5'},
+        {n1:4, n2:5, label:'λ = 4/5'},
+        {n1:5, n2:6, label:'λ = 5/6'},
+    ];
+
+    const DELTA = PI / 4;
+    const SIZE = 300;
+    const PAD = 30;
+
+    configs.forEach((cfg, idx) => {
+        const card = document.createElement('div');
+        card.className = 'lissajous-card';
+        const h3 = document.createElement('h3');
+        h3.textContent = `${cfg.label}  (n₁=${cfg.n1}, n₂=${cfg.n2})`;
+        card.appendChild(h3);
+
+        const cvs = document.createElement('canvas');
+        cvs.width = SIZE; cvs.height = SIZE;
+        card.appendChild(cvs);
+        grid.appendChild(card);
+
+        const ctx = cvs.getContext('2d');
+
+        // 背景网格
+        ctx.strokeStyle = '#2a2d4044';
+        ctx.lineWidth = 0.5;
+        ctx.setLineDash([3,3]);
+        ctx.beginPath(); ctx.moveTo(0, SIZE/2); ctx.lineTo(SIZE, SIZE/2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(SIZE/2, 0); ctx.lineTo(SIZE/2, SIZE); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 边界框
+        ctx.strokeStyle = '#ffffff10';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(PAD, PAD, SIZE - 2*PAD, SIZE - 2*PAD);
+
+        // 利萨如曲线
+        const SCALE = (SIZE - 2*PAD) / 2;
+        const CX = SIZE/2, CY = SIZE/2;
+        const steps = 10000;
+        const T = 2 * PI; // 基频周期
+
+        // 渐变颜色
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let i = 0; i <= steps; i++) {
+            const s = (i / steps) * T;
+            const x = Math.cos(cfg.n1 * s + DELTA);
+            const y = Math.cos(cfg.n2 * s);
+            const sx = CX + x * SCALE;
+            const sy = CY - y * SCALE;
+            i === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+        }
+        // 线性渐变色
+        const grd = ctx.createLinearGradient(PAD, PAD, SIZE-PAD, SIZE-PAD);
+        grd.addColorStop(0, '#6c8aff');
+        grd.addColorStop(0.5, '#a06cff');
+        grd.addColorStop(1, '#ff6c8a');
+        ctx.strokeStyle = grd;
+        ctx.stroke();
+    });
+})();
+
+// ===================== 自定义利萨如交互 =====================
+(function() {
+    const cvs = document.getElementById('canvas-custom');
+    const ctx = cvs.getContext('2d');
+    const W = cvs.width, H = cvs.height;
+    const CX = W/2, CY = H/2;
+
+    const sN1 = document.getElementById('s-n1');
+    const sN2 = document.getElementById('s-n2');
+    const sDelta2 = document.getElementById('s-delta2');
+    const sCR1 = document.getElementById('s-cr1');
+    const sCR2 = document.getElementById('s-cr2');
+
+    let t = 0;
+    let animId = null;
+
+    function params() {
+        return {
+            n1: parseInt(sN1.value),
+            n2: parseInt(sN2.value),
+            delta: parseFloat(sDelta2.value),
+            R1: parseFloat(sCR1.value),
+            R2: parseFloat(sCR2.value),
+        };
+    }
+
+    function updateLabels() {
+        const p = params();
+        document.getElementById('v-n1').textContent = p.n1;
+        document.getElementById('v-n2').textContent = p.n2;
+        document.getElementById('v-delta2').textContent = fmtAngle(p.delta);
+        document.getElementById('v-cr1').textContent = p.R1.toFixed(1);
+        document.getElementById('v-cr2').textContent = p.R2.toFixed(1);
+    }
+
+    function draw() {
+        const p = params();
+        const maxR = Math.max(p.R1, p.R2);
+        const SCALE = (W * 0.38) / maxR;
+
+        ctx.clearRect(0, 0, W, H);
+
+        // 网格
+        ctx.strokeStyle = '#2a2d4066';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([5,5]);
+        ctx.beginPath(); ctx.moveTo(0, CY); ctx.lineTo(W, CY); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(CX, 0); ctx.lineTo(CX, H); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 边界框
+        ctx.strokeStyle = '#ffffff15';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3,3]);
+        const bx = p.R1 * SCALE, by = p.R2 * SCALE;
+        ctx.strokeRect(CX - bx, CY - by, 2*bx, 2*by);
+        ctx.setLineDash([]);
+
+        // 利萨如曲线
+        const steps = 10000;
+        const T = 2 * PI;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i <= steps; i++) {
+            const s = (i / steps) * T;
+            const x = p.R1 * Math.cos(p.n1 * s + p.delta);
+            const y = p.R2 * Math.cos(p.n2 * s);
+            const sx = CX + x * SCALE;
+            const sy = CY - y * SCALE;
+            i === 0 ? ctx.moveTo(sx, sy) : ctx.lineTo(sx, sy);
+        }
+        const grd = ctx.createLinearGradient(CX-bx, CY-by, CX+bx, CY+by);
+        grd.addColorStop(0, '#6c8aff');
+        grd.addColorStop(0.5, '#a06cff');
+        grd.addColorStop(1, '#ff6c8a');
+        ctx.strokeStyle = grd;
+        ctx.stroke();
+
+        // 运动质点
+        const px = p.R1 * Math.cos(p.n1 * t + p.delta);
+        const py = p.R2 * Math.cos(p.n2 * t);
+        const spx = CX + px * SCALE;
+        const spy = CY - py * SCALE;
+
+        // 光晕
+        const gr = ctx.createRadialGradient(spx, spy, 0, spx, spy, 16);
+        gr.addColorStop(0, 'rgba(255,108,138,0.6)');
+        gr.addColorStop(1, 'rgba(255,108,138,0)');
+        ctx.fillStyle = gr;
+        ctx.beginPath(); ctx.arc(spx, spy, 16, 0, 2*PI); ctx.fill();
+
+        ctx.fillStyle = '#ff6c8a';
+        ctx.beginPath(); ctx.arc(spx, spy, 5, 0, 2*PI); ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(spx, spy, 5, 0, 2*PI); ctx.stroke();
+
+        // 信息
+        ctx.fillStyle = '#e0e0e8';
+        ctx.font = '13px monospace';
+        ctx.fillText(`λ = n₁/n₂ = ${p.n1}/${p.n2}`, 12, 22);
+        ctx.fillText(`δ = ${fmtAngle(p.delta)}`, 12, 40);
+    }
+
+    function animate() {
+        t += 0.015;
+        draw();
+        animId = requestAnimationFrame(animate);
+    }
+
+    [sN1, sN2, sDelta2, sCR1, sCR2].forEach(s => {
+        s.addEventListener('input', () => {
+            updateLabels();
+            draw();
+        });
+    });
+
+    updateLabels();
+    draw();
+    animate(); // 自动运行动画
+})();
+</script>
+</body>
+</html>
